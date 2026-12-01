@@ -128,8 +128,8 @@ def instrucoes(ferramentas=AGENDA):
     """Trecho do system prompt que apresenta as ferramentas ao modelo."""
     linhas = ["- {}({}): {}".format(n, ", ".join(_ARGS[n]), _DESCRICAO[n]) for n in ferramentas]
     return ("Ferramentas disponíveis:\n" + "\n".join(linhas) + "\n"
-            "Responda em JSON com `resposta` (o texto ao usuário) e `chamadas` (as ferramentas a "
-            "acionar; lista vazia se nenhuma).")
+            "Responda em JSON com `chamadas` (as ferramentas a acionar; lista vazia se nenhuma) e "
+            "`resposta` (o texto ao usuário).")
 
 
 def _esquema(ferramentas, obrigatoria=False):
@@ -137,9 +137,11 @@ def _esquema(ferramentas, obrigatoria=False):
         "ferramenta": {"const": n},
         "args": {"type": "object", "required": list(_ARGS[n]),
                  "properties": {a: {"type": "string"} for a in _ARGS[n]}}}} for n in ferramentas]
-    return {"type": "object", "required": ["resposta", "chamadas"], "properties": {
-        "resposta": {"type": "string"},
-        "chamadas": dict({"type": "array", "items": {"anyOf": opcoes}}, **({"minItems": 1} if obrigatoria else {}))}}
+    # `chamadas` vem antes de `resposta`: escrevendo o texto primeiro, o modelo anuncia "foi cancelada"
+    # e não aciona nada.
+    return {"type": "object", "required": ["chamadas", "resposta"], "properties": {
+        "chamadas": dict({"type": "array", "items": {"anyOf": opcoes}}, **({"minItems": 1} if obrigatoria else {})),
+        "resposta": {"type": "string"}}}
 
 
 def agir(llm, mensagens, ferramentas=AGENDA, obrigatoria=False):
